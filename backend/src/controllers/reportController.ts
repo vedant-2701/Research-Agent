@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { ReportService } from "../services/reportService";
+import { logger } from "../utils/logger";
 
 export class ReportController {
     private reportService: ReportService;
@@ -12,8 +13,11 @@ export class ReportController {
         try {
             const { topic, region, timeframe } = req.body;
 
+            logger.info(`Received report request - Topic: ${topic}, Region: ${region}, Timeframe: ${timeframe}`);
+
             // Validation
             if (!topic) {
+                logger.warn("Report request rejected: Topic is required");
                 return res.status(400).json({ error: "Topic is required" });
             }
 
@@ -29,7 +33,7 @@ export class ReportController {
                 data: result,
             });
         } catch (error: any) {
-            console.error("Report generation failed:", error);
+            logger.error(`Report generation failed: ${error.message}`);
             res.status(500).json({
                 success: false,
                 error: error.message || "Failed to generate report",
@@ -40,19 +44,22 @@ export class ReportController {
     download = async (req: Request, res: Response) => {
         try {
             const { filename } = req.params;
-            
+
             if (!filename) {
+                logger.warn("Download request rejected: Filename is required");
                 return res.status(400).json({ error: "Filename is required" });
             }
-
+            
             const filePath = await this.reportService.getReportPath(filename);
 
             res.download(filePath, filename, (err) => {
                 if (err) {
+                    logger.error(`Download failed for ${filename}: ${err.message}`);
                     res.status(404).json({ error: "Report not found" });
                 }
             });
         } catch (error: any) {
+            logger.error(`Download error: ${error.message}`);
             res.status(404).json({ error: "Report not found" });
         }
     };
