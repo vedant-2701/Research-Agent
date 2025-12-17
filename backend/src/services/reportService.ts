@@ -1,0 +1,70 @@
+import path from "path";
+import fs from "fs";
+import { generateSearchPrompt } from "../steps/01-generateSearchPrompt";
+import { searchMarketTrends } from "../steps/02-searchMarketTrends";
+import { extractChartData } from "../steps/03-extractChartData";
+import { generateReport } from "../steps/04-generateReport";
+import { generatePDF } from "../utils/pdfGenerator";
+
+interface ReportInput {
+    topic: string;
+    region: string;
+    timeframe: string;
+}
+
+interface ReportResult {
+    filename: string;
+    downloadUrl: string;
+}
+
+const REPORTS_DIR = path.join(process.cwd(), "reports");
+
+// Ensure reports directory exists
+if (!fs.existsSync(REPORTS_DIR)) {
+    fs.mkdirSync(REPORTS_DIR, { recursive: true });
+}
+
+export class ReportService {
+    async generateReport(input: ReportInput): Promise<ReportResult> {
+        const { topic, region, timeframe } = input;
+
+        // Step 1: Generate search prompt
+        console.log("📝 Step 1/5: Generating search strategy...");
+        const searchPrompt = await generateSearchPrompt(topic, region, timeframe);
+
+        // Step 2: Search market trends
+        console.log("🌐 Step 2/5: Searching market trends...");
+        const { marketTrends, sources } = await searchMarketTrends(searchPrompt);
+
+        // Step 3: Extract chart data
+        console.log("📊 Step 3/5: Generating charts...");
+        const chartConfigs = await extractChartData(marketTrends);
+
+        // Step 4: Generate HTML report
+        console.log("📄 Step 4/5: Creating report...");
+        const htmlReport = await generateReport(topic, marketTrends, chartConfigs, sources);
+
+        // Step 5: Generate PDF
+        console.log("💾 Step 5/5: Generating PDF...");
+        const filename = `${topic.replace(/\s+/g, "_")}_Report_${Date.now()}.pdf`;
+        const filePath = path.join(REPORTS_DIR, filename);
+        await generatePDF(htmlReport, filePath);
+
+        console.log(`✅ Report generated: ${filename}`);
+
+        return {
+            filename,
+            downloadUrl: `/api/reports/${filename}`,
+        };
+    }
+
+    async getReportPath(filename: string): Promise<string> {
+        const filePath = path.join(REPORTS_DIR, filename);
+
+        if (!fs.existsSync(filePath)) {
+            throw new Error("Report not found");
+        }
+
+        return filePath;
+    }
+}
