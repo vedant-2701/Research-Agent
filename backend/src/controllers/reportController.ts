@@ -52,7 +52,11 @@ export class ReportController {
             
             const filePath = await this.reportService.getReportPath(filename);
 
-            res.download(filePath, filename, (err) => {
+            // Set headers for PDF viewing in browser
+            res.setHeader("Content-Type", "application/pdf");
+            res.setHeader("Content-Disposition", `inline; filename="${filename}"`);
+
+            res.sendFile(filePath, (err) => {
                 if (err) {
                     logger.error(`Download failed for ${filename}: ${err.message}`);
                     res.status(404).json({ error: "Report not found" });
